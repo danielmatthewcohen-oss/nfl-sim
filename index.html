@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Front Office">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Front Office — NFL League Simulator</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand"><span class="brand-mark">FO</span><div><div class="brand-name">Front Office</div><div class="brand-sub">NFL League Simulator</div></div></div>
+    <nav id="nav">
+      <a href="#/" data-nav="home">Dashboard</a>
+      <a href="#/standings" data-nav="standings">Standings</a>
+      <a href="#/schedule" data-nav="schedule">Schedule &amp; Scores</a>
+      <a href="#/playoffs" data-nav="playoffs">Playoffs</a>
+      <a href="#/teams" data-nav="teams">Teams</a>
+      <a href="#/power" data-nav="power">Power Rankings</a>
+      <a href="#/leaders" data-nav="leaders">Stat Leaders</a>
+      <a href="#/players" data-nav="players">Player Search</a>
+      <a href="#/freeagents" data-nav="freeagents">Free Agents</a>
+      <a href="#/news" data-nav="news">News &amp; Transactions</a>
+      <a href="#/newsroom" data-nav="newsroom">Newsroom <span class="badge" id="navStory"></span></a>
+      <a href="#/trades" data-nav="trades">Trade Log</a>
+      <a href="#/draft" data-nav="draft">Draft</a>
+      <a href="#/history" data-nav="history">League History</a>
+      <a href="#/saves" data-nav="saves">Saves &amp; Settings</a>
+    </nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+  <div id="scrim" data-menu></div>
+  <div id="main">
+    <header id="topbar">
+      <button id="menuBtn" data-menu aria-label="Menu">☰</button>
+      <div id="phaseInfo"></div>
+      <div id="controls"></div>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+<div id="overlay" class="hidden"><div id="overlayBox"><div id="overlayText">Simulating…</div><div class="bar"><div id="overlayBar"></div></div></div></div>
+<div id="toast" class="hidden"></div>
+<script src="js/util.js"></script>
+<script src="js/data_teams.js"></script>
+<script src="js/data_rosters.js"></script>
+<script src="js/players.js"></script>
+<script src="js/schedule.js"></script>
+<script src="js/gamesim.js"></script>
+<script src="js/league.js"></script>
+<script src="js/draft.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/save.js"></script>
+<script src="js/story.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
