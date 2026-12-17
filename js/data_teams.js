@@ -62,14 +62,46 @@
     { abbr: 'SEA', city: 'Seattle', name: 'Seahawks', conf: 1, div: 3, rank2025: 0, colors: ['#002244', '#69BE28'], owner: 4, hc: hc('Mike Macdonald', 70, 92, 55, 'defensive mastermind', 2024), gm: gm('John Schneider', 'aggressive dealmaker') }
   ];
 
+  // Super Bowl LX champion (2025 season): hosts the 2026 kickoff game.
+  N.PREV_CHAMP = 'SEA';
+
   // Real Super Bowl titles won as head coach (job security in the sim).
   N.COACH_RINGS = { 'Andy Reid': 3, 'Sean McVay': 1, 'Sean Payton': 1, 'Nick Sirianni': 1, 'John Harbaugh': 1 };
+
+  // Approximate 2026 ages of head coaches and GMs (estimates; drive retirement odds in the sim).
+  N.STAFF_AGE = {
+    'Joe Brady': 37, 'Jeff Hafley': 47, 'Mike Vrabel': 51, 'Aaron Glenn': 54, 'Jesse Minter': 43, 'Zac Taylor': 43, 'Todd Monken': 60,
+    'Mike McCarthy': 63, 'DeMeco Ryans': 42, 'Shane Steichen': 41, 'Liam Coen': 41, 'Robert Saleh': 47, 'Sean Payton': 63, 'Andy Reid': 68,
+    'Klint Kubiak': 39, 'Jim Harbaugh': 63, 'Brian Schottenheimer': 52, 'John Harbaugh': 64, 'Nick Sirianni': 45, 'Dan Quinn': 56,
+    'Ben Johnson': 40, 'Dan Campbell': 50, 'Matt LaFleur': 47, "Kevin O'Connell": 41, 'Kevin Stefanski': 44, 'Dave Canales': 45,
+    'Kellen Moore': 38, 'Todd Bowles': 63, 'Mike LaFleur': 39, 'Sean McVay': 40, 'Kyle Shanahan': 47, 'Mike Macdonald': 39,
+    'Brandon Beane': 50, 'Jon-Eric Sullivan': 50, 'Eliot Wolf': 44, 'Darren Mougey': 42, 'Eric DeCosta': 55, 'Duke Tobin': 60,
+    'Andrew Berry': 39, 'Omar Khan': 49, 'Nick Caserio': 50, 'Chris Ballard': 56, 'James Gladstone': 35, 'Mike Borgonzi': 44,
+    'George Paton': 56, 'Brett Veach': 48, 'John Spytek': 46, 'Joe Hortiz': 50, 'Jerry Jones': 83, 'Joe Schoen': 46, 'Howie Roseman': 51,
+    'Adam Peters': 47, 'Ryan Poles': 40, 'Brad Holmes': 47, 'Brian Gutekunst': 53, 'Kwesi Adofo-Mensah': 44, 'Ian Cunningham': 43,
+    'Dan Morgan': 49, 'Mickey Loomis': 70, 'Jason Licht': 55, 'Monti Ossenfort': 47, 'Les Snead': 55, 'John Lynch': 54, 'John Schneider': 55
+  };
+  // Owners who run their own front office can't be fired.
+  N.OWNER_GMS = { 'Jerry Jones': 1 };
 
   // Known future-pick trades carried into the sim (2027 first-rounders).
   N.PICK_TRADES = [
     { season: 2027, round: 1, orig: 'GB', to: 'DAL' },  // Micah Parsons trade
     { season: 2027, round: 1, orig: 'IND', to: 'NYJ' } // Sauce Gardner trade
   ];
+
+  // Real NFL career and single-game records, for comparison on the Records page.
+  N.REAL_CAREER = {
+    pa_yd: { v: 89214, name: 'Tom Brady' }, pa_td: { v: 649, name: 'Tom Brady' }, ru_yd: { v: 18355, name: 'Emmitt Smith' }, ru_td: { v: 164, name: 'Emmitt Smith' },
+    re_yd: { v: 22895, name: 'Jerry Rice' }, re_rec: { v: 1549, name: 'Jerry Rice' }, re_td: { v: 197, name: 'Jerry Rice' }, sk: { v: 200, name: 'Bruce Smith' }, int: { v: 81, name: 'Paul Krause' }
+  };
+  N.REAL_GAME = {
+    pa_yd: { v: 554, name: 'Norm Van Brocklin', season: 1951 }, pa_td: { v: 7, name: 'Sid Luckman and others', season: 1943 }, ru_yd: { v: 296, name: 'Adrian Peterson', season: 2007 },
+    ru_td: { v: 6, name: 'Ernie Nevers', season: 1929 }, re_yd: { v: 336, name: 'Flipper Anderson', season: 1989 }, re_rec: { v: 18, name: 'Brandon Marshall', season: 2009 },
+    re_td: { v: 5, name: 'Jerry Rice and others', season: 1990 }, sk: { v: 7, name: 'Derrick Thomas', season: 1990 }, int: { v: 4, name: 'many players', season: null },
+    team_pts: { v: 72, name: 'Washington Redskins', season: 1966 }, total_pts: { v: 113, name: 'Washington 72, NY Giants 41', season: 1966 }
+  };
+  N.REAL_TEAM = { wins: { v: 16, name: '2007 New England Patriots (16-0)' }, pf: { v: 606, name: '2013 Denver Broncos' } };
 
   // Real NFL single-season records, so the sim can announce when one falls.
   N.REAL_RECORDS = {

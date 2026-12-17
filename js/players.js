@@ -50,6 +50,7 @@
   N.afterLoad = function (L) {
     for (var k in L.players) N.wrapTid(L.players[k]);
     N._rv++;
+    if (N.migrate) N.migrate(L);
   };
 
   // ---------- Contracts & cap ----------
@@ -178,7 +179,7 @@
   // ---------- Descriptions ----------
   N.teamName = function (tid) { var t = N.L.teams[tid]; return t ? t.city + ' ' + t.name : 'Free agency'; };
   N.teamAbbr = function (tid) { var t = N.L.teams[tid]; return t ? t.abbr : 'FA'; };
-  N.pdesc = function (p) { return p.pos + ' ' + p.name; };
+  N.pdesc = function (p) { return p.pos + ' ' + p.name + (p.tid === -2 ? '' : ' (' + p.ovr + ' OVR)'); };
 
   // ---------- Valuation ----------
   N.effOvr = function (p) {
@@ -283,8 +284,8 @@
     var lb = N.avg(top(dc.LB, 2), function (p) { return p.ovr; });
     var cb = N.avg(top(dc.CB, 3), function (p) { return p.ovr; });
     var s = N.avg(top(dc.S, 2), function (p) { return p.ovr; });
-    var hc = t.hc || { off: 70, def: 70 };
-    var co = (hc.off - 70) * 0.12, cd = (hc.def - 70) * 0.12;
+    var sch = N.Staff ? N.Staff.scheme(t) : (t.hc || { off: 70, def: 70 });
+    var co = (sch.off - 70) * 0.12, cd = (sch.def - 70) * 0.12;
     var r = {
       qb: qb, rec: rec, ol: ol, rb: rb, edge: edge, dt: dt, lb: lb, cb: cb, s: s,
       passOff: qb * 0.5 + rec * 0.28 + ol * 0.22 + co,

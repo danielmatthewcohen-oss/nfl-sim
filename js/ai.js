@@ -80,6 +80,32 @@
     }
   };
 
+  // ---------- March cap casualties: overpaid, declining veterans ----------
+  AI.offseasonCuts = function (t) {
+    var L = N.L, season = L.season, sc = N.capScale();
+    var qb1 = N.depthChart(t.id, true).QB[0];
+    var space = N.capSpace(t.id, season);
+    var cuts = 0;
+    N.teamPlayers(t.id).map(function (p) {
+      var hit = N.capHit(p, season), dead = N.deadIfCut(p, season), mkt = N.marketAPY(p.pos, p.ovr, p.age, season);
+      return { p: p, hit: hit, save: hit - dead.cur - dead.later, saveJ1: hit - dead.cur, over: hit - mkt };
+    }).filter(function (x) {
+      var p = x.p;
+      if (p.age < 28 || x.hit < 3 * sc) return false;
+      if (p.ovr >= 85 && p.age <= 31) return false;
+      if (p === qb1 && p.ovr >= 72) return false;
+      return x.over > Math.max(4 * sc, x.hit * 0.3) && x.saveJ1 >= 3 * sc;
+    }).sort(function (a, b) { return b.over - a.over; }).forEach(function (x) {
+      if (cuts >= 4) return;
+      var pr = 0.4 + (t.strategy === 'rebuild' ? 0.2 : 0) + (space < 20 * sc ? 0.2 : 0) + (x.p.age >= 31 ? 0.15 : 0) - (t.strategy === 'contend' && x.p.ovr >= 78 ? 0.25 : 0);
+      if (!N.chance(pr)) return;
+      var june1 = x.save < 2 * sc && x.saveJ1 >= 3 * sc;
+      N.releasePlayer(x.p, june1 ? 'cap casualty, post-June 1' : 'cap casualty', june1);
+      space += june1 ? x.saveJ1 : x.save;
+      cuts++;
+    });
+  };
+
   // ---------- Roster cuts to 53 ----------
   function keepValue(p, season) {
     var v = p.ovr + (p.age <= 24 ? (p.pot - p.ovr) * 0.5 : 0) - Math.max(0, p.age - 30) * 1.5;
@@ -158,7 +184,7 @@
     p.faAsk = null;
     p.history.push({ season: L.season, tid: tid });
     var total = apy * years;
-    if (announce) N.logTx({ type: 'sign', tid: tid, pid: p.id, text: N.teamName(tid) + ' signed ' + N.pdesc(p) + ' (' + p.ovr + ' OVR, age ' + p.age + ') to a ' + years + '-year, ' + N.money(total) + ' deal' + (p.lastTid != null && p.lastTid >= 0 && p.lastTid !== tid ? ', leaving ' + N.teamAbbr(p.lastTid) : p.lastTid === tid ? ' to return' : '') });
+    if (announce) N.logTx({ type: 'sign', tid: tid, pid: p.id, text: N.teamName(tid) + ' signed ' + N.pdesc(p) + ', age ' + p.age + ', to a ' + years + '-year, ' + N.money(total) + ' deal' + (p.lastTid != null && p.lastTid >= 0 && p.lastTid !== tid ? ', leaving ' + N.teamAbbr(p.lastTid) : p.lastTid === tid ? ' to return' : '') });
   };
 
   // ---------- Re-signing, tags, options, extensions ----------
@@ -366,8 +392,16 @@
   function capOk(tid, inHit, outHit) {
     return N.capSpace(tid) - inHit + outHit >= -0.01;
   }
+  // Neutral values (no team's strategy or scouting bias): what the buyer gives vs what it gets.
+  AI.tradeFairness = function (players, pkg) {
+    var L = N.L;
+    var get = N.sum(players, function (p) { return N.playerTradeValue(p, L.season, false); });
+    var give = N.sum(pkg.assets, function (a) { return a.kind === 'pick' ? AI.pickValue(a.pk, null) : N.playerTradeValue(a.p, L.season, false); });
+    return { get: get, give: give, ratio: give / Math.max(1, get) };
+  };
   AI.executeTrade = function (buyer, seller, players, pkg, headline) {
     var L = N.L;
+    var fair = AI.tradeFairness(players, pkg);
     var gotNames = players.map(N.pdesc), sentNames = [];
     players.forEach(function (p) { p.tid = buyer; p.history.push({ season: L.season, tid: buyer }); });
     pkg.assets.forEach(function (a) {
@@ -376,7 +410,7 @@
     });
     var text = (headline ? headline + ' ' : 'TRADE: ') + N.teamName(buyer) + ' acquire ' + gotNames.join(', ') + ' from ' + N.teamName(seller) + ' for ' + sentNames.join(', ');
     L.tradeLog = L.tradeLog || [];
-    L.tradeLog.push({ season: L.season, when: N.stamp().when, buyer: buyer, seller: seller, got: gotNames, sent: sentNames });
+    L.tradeLog.push({ season: L.season, when: N.stamp().when, buyer: buyer, seller: seller, got: gotNames, sent: sentNames, getV: Math.round(fair.get), giveV: Math.round(fair.give) });
     N.logTx({ type: 'trade', tid: buyer, text: text, pid: players[0] && players[0].id });
     var bt = L.teams[buyer], st = L.teams[seller];
     if (AI.activeRoster(seller).length > N.ROSTER_MAX + (L.phase === 'regular' ? 0 : 30)) AI.cutDown(st, L.phase === 'regular' ? 53 : 83);
@@ -391,7 +425,7 @@
     teams.forEach(function (bT) {
       if (made >= 4 * intensity) return;
       var gmF = bT.gm.trade != null ? bT.gm.trade : 0.5;
-      if (!N.chance(0.06 * freq * (0.4 + gmF * 1.4))) return;
+      if (!N.chance(0.1 * freq * (0.4 + gmF * 1.4))) return;
       if (bT.strategy === 'rebuild' && N.chance(0.8)) return;
       var needs = N.teamNeeds(bT.id, 0);
       var pos = N.weighted(N.POS.filter(function (p) { return p !== 'K' && p !== 'P'; }), function (p) { return needs[p] * needs[p]; });
@@ -425,6 +459,9 @@
       var pkg = buildPackage(bT.id, sT.id, target, pos);
       if (!pkg) return;
       if (pkg.bcost > buyerVal) return;
+      // League-neutral fairness check: nobody fleeces anybody too badly.
+      var fair = AI.tradeFairness([p], pkg);
+      if (fair.ratio < 0.72 || fair.ratio > (bT.strategy === 'contend' ? 1.45 : 1.3)) return;
       var outHit = N.sum(pkg.assets.filter(function (a) { return a.kind === 'player'; }), function (a) { return N.capHit(a.p, L.season); });
       if (!capOk(bT.id, N.capHit(p, L.season), outHit)) {
         // try to restructure to fit
@@ -478,58 +515,7 @@
     }
   };
 
-  // ---------- Coaching carousel ----------
-  var STYLES = ['offensive guru', 'defensive mastermind', 'CEO type', 'players\' coach', 'disciplinarian', 'analytics-forward'];
-  AI.newCoach = function () {
-    var style = N.pick(STYLES);
-    var off = N.randInt(60, 85), def = N.randInt(60, 85);
-    if (style === 'offensive guru') off = N.randInt(78, 92);
-    if (style === 'defensive mastermind') def = N.randInt(78, 92);
-    return { name: N.randName(), age: N.randInt(36, 58), off: off, def: def, aggr: style === 'analytics-forward' ? N.randInt(70, 95) : N.randInt(30, 75), style: style, since: N.L.season + 1, w: 0, l: 0, t: 0, champs: 0 };
-  };
-  AI.coachingCarousel = function () {
-    var L = N.L, season = L.season;
-    var fired = [];
-    L.teams.forEach(function (t) {
-      var last = t.seasons[t.seasons.length - 1];
-      if (!last) return;
-      var tenure = season - t.hc.since + 1;
-      var recent = t.seasons.filter(function (s) { return s.hc === t.hc.name; }).slice(-3);
-      var pct = N.avg(recent, function (s) { return (s.w + s.t / 2) / 17; });
-      var madePO = recent.some(function (s) { return s.playoff >= 0; });
-      var heat = (0.5 - pct) * 3 + (madePO ? -0.6 : 0.3) + (6 - t.owner.patience) * 0.12 - (t.hc.champs || 0) * 0.8 - (t.hc.rings || 0) * 0.6;
-      if (tenure <= 1) heat -= 2; else if (tenure === 2) heat -= 0.5;
-      if (tenure > 3) heat -= Math.min(1.2, (tenure - 3) * 0.15);
-      var pFire = N.clamp(heat * 0.5, 0, 0.95);
-      if (last.w <= 3 && tenure >= 2 && !(t.hc.rings || t.hc.champs)) pFire = Math.max(pFire, 0.7);
-      if (N.chance(pFire)) {
-        fired.push(t);
-        N.news(N.teamName(t.id) + ' fire head coach ' + t.hc.name + ' after a ' + last.w + '-' + last.l + (last.t ? '-' + last.t : '') + ' season (hired ' + t.hc.since + (t.hc.w + t.hc.l > 17 ? '; ' + t.hc.w + '-' + t.hc.l + ' in this league' : '') + ')', 'coach', t.id);
-        // GM may go too
-        var gmTenure = season - t.gm.since + 1;
-        if (gmTenure >= 3 && pct < 0.4 && N.chance(0.5)) {
-          var oldGM = t.gm.name;
-          t.gm = AI.newGM();
-          N.news(N.teamName(t.id) + ' also part ways with GM ' + oldGM + '; ' + t.gm.name + ' (' + t.gm.style + ') hired', 'coach', t.id);
-        }
-        L.coachPool.push(Object.assign({}, t.hc, { lastTeam: t.id }));
-      }
-    });
-    fired.forEach(function (t) {
-      // candidates: a few new, some recycled
-      var cands = [AI.newCoach(), AI.newCoach(), AI.newCoach()];
-      var recycled = L.coachPool.filter(function (c) { return c.lastTeam !== t.id && !c.hired; });
-      if (recycled.length && N.chance(0.35)) { var r = N.pick(recycled); r.hired = true; cands.push(Object.assign({}, r)); }
-      var pick = cands.sort(function (a, b) { return (b.off + b.def) - (a.off + a.def); })[N.chance(0.6) ? 0 : 1];
-      t.hc = { name: pick.name, age: pick.age, off: pick.off, def: pick.def, aggr: pick.aggr, style: pick.style, since: season + 1, w: 0, l: 0, t: 0, champs: 0 };
-      N.news(N.teamName(t.id) + ' hire ' + t.hc.name + ' as head coach (' + t.hc.style + ')', 'coach', t.id);
-    });
-    if (L.coachPool.length > 40) L.coachPool.splice(0, L.coachPool.length - 40);
-  };
-  var GM_STYLES = N.AI_GM_STYLES;
-  AI.GM_STYLES = GM_STYLES;
-  AI.newGM = function () {
-    var s = N.pick(GM_STYLES);
-    return Object.assign({ name: N.randName(), since: N.L.season + 1 }, s);
-  };
+  // ---------- Coaching carousel (see staff.js) ----------
+  AI.coachingCarousel = function () { N.Staff.carousel(); };
+  AI.GM_STYLES = N.AI_GM_STYLES;
 })(this.NFL = this.NFL || {});

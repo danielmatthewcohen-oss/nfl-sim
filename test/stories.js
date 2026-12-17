@@ -2,7 +2,7 @@
 const fs = require('fs'), vm = require('vm');
 const ctx = { console, Date, Math, JSON, Object, Array, String, Number, Error, Promise, setTimeout };
 vm.createContext(ctx);
-['util','data_teams','data_rosters','players','schedule','gamesim','league','draft','ai','story'].forEach(f => vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), ctx));
+['util','data_teams','data_rosters','players','schedule','gamesim','league','draft','ai','staff','story'].forEach(f => vm.runInContext(fs.readFileSync('js/' + f + '.js', 'utf8'), ctx));
 const N = ctx.NFL, S = N.Story;
 S.cfg.apiKey = 'test'; S.cfg.auto = true;
 N.newLeague({ seed: 11 });

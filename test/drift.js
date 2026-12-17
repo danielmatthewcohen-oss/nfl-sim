@@ -1,5 +1,5 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
-const files = ['util', 'data_teams', 'data_rosters', 'players', 'schedule', 'gamesim', 'league', 'draft', 'ai'];
+const files = ['util', 'data_teams', 'data_rosters', 'players', 'schedule', 'gamesim', 'league', 'draft', 'ai', 'staff'];
 const ctx = { console, Date, Math, JSON, Object, Array, String, Number, Error }; vm.createContext(ctx);
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx);
 const N = ctx.NFL; N.newLeague({ seed: 12345 }); const L = N.L;

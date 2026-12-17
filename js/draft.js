@@ -15,7 +15,46 @@
     elim[P.champion] = 5;
     po.sort(function (a, b) { return elim[a] - elim[b] || rec[a].pct - rec[b].pct; });
     L.draftOrder = L.draftOrder || {};
+    if (L.settings.lottery) non = N.runLottery(draftSeason, non);
     L.draftOrder[draftSeason] = non.concat(po);
+  };
+
+  // ---------- Draft lottery (a sim invention; toggle in Saves & Settings) ----------
+  // All non-playoff teams are in it, worst record first. The top 4 picks are drawn; everyone else keeps their
+  // order, so no team falls more than 4 spots. The bottom three share the best odds so tanking for last gains nothing.
+  N.LOTTERY_WEIGHTS = [14, 14, 14, 12, 10, 8.5, 7, 5.5, 4.5, 3.5, 2.7, 2, 1.5, 1.2, 1, 0.8, 0.7, 0.6];
+  N.LOTTERY_PICKS = 4;
+  N.lotteryOdds = function (n) {
+    var w = N.LOTTERY_WEIGHTS.slice(0, n), tot = N.sum(w), K = Math.min(N.LOTTERY_PICKS, n);
+    var first = w.map(function (x) { return x / tot; }), topK = w.map(function () { return 0; });
+    (function rec(depth, prob, used, remW) {
+      if (depth === K) return;
+      for (var i = 0; i < n; i++) {
+        if (used[i]) continue;
+        var p = prob * w[i] / remW;
+        topK[i] += p;
+        used[i] = 1; rec(depth + 1, p, used, remW - w[i]); used[i] = 0;
+      }
+    })(0, 1, {}, tot);
+    return { first: first, topK: topK };
+  };
+  N.runLottery = function (draftSeason, order) {
+    var L = N.L, n = order.length, w = N.LOTTERY_WEIGHTS.slice(0, n);
+    var pool = order.map(function (tid, i) { return { tid: tid, w: w[i], seed: i + 1 }; });
+    var drawn = [];
+    for (var k = 0; k < Math.min(N.LOTTERY_PICKS, n); k++) {
+      var x = N.weighted(pool, function (o) { return o.w; });
+      drawn.push(x); pool.splice(pool.indexOf(x), 1);
+    }
+    var final = drawn.concat(pool).map(function (o) { return o.tid; });
+    var odds = N.lotteryOdds(n);
+    L.lottery = L.lottery || {};
+    L.lottery[draftSeason] = { pre: order.slice(), post: final.slice(), first: odds.first, topK: odds.topK };
+    var w1 = drawn[0];
+    N.news('DRAFT LOTTERY: The ' + N.teamName(w1.tid) + ' win the No. 1 pick in the ' + draftSeason + ' draft' + (w1.seed > 1 ? ', jumping from No. ' + w1.seed + ' (' + (odds.first[w1.seed - 1] * 100).toFixed(1) + '% odds)' : '') + '.', 'draft', w1.tid);
+    drawn.slice(1).forEach(function (o, i) { if (o.seed > i + 2) N.news('Lottery: ' + N.teamName(o.tid) + ' move up from No. ' + o.seed + ' to No. ' + (i + 2), 'draft', o.tid); });
+    final.forEach(function (tid, i) { var pre = order.indexOf(tid); if (pre - i <= -3) N.news('Lottery: ' + N.teamName(tid) + ' drop from No. ' + (pre + 1) + ' to No. ' + (i + 1), 'draft', tid); });
+    return final;
   };
 
   // Deterministic per-team scouting noise.
@@ -56,8 +95,8 @@
   };
   N.prospects = function () {
     var L = N.L, out = [];
-    for (var k in L.players) if (L.players[k].tid === -2) out.push(L.players[k]);
-    return out.sort(function (a, b) { return N.consensusGrade(b) - N.consensusGrade(a); });
+    for (var k in L.players) if (L.players[k].tid === -2) out.push({ p: L.players[k], g: N.consensusGrade(L.players[k]) });
+    return out.sort(function (a, b) { return b.g - a.g; }).map(function (x) { return x.p; });
   };
 
   N.startDraft = function () {
@@ -74,7 +113,10 @@
       });
     }
     picks.forEach(function (pk, i) { pk.no = i + 1; });
-    L.draft = { season: season, picks: picks.map(function (pk) { return pk.id; }), idx: 0, done: false, results: [] };
+    // Freeze the pre-draft consensus board so results can show where each player was ranked before the draft.
+    var board = {};
+    N.prospects().forEach(function (p, i) { board[p.id] = i + 1; });
+    L.draft = { season: season, picks: picks.map(function (pk) { return pk.id; }), idx: 0, done: false, results: [], board: board };
     N.news('The ' + season + ' NFL Draft is underway. ' + N.teamName(picks[0].tid) + ' are on the clock.', 'draft');
   };
   N.pickById = function (id) { return N.L.picks.find(function (p) { return p.id === id; }); };
@@ -107,11 +149,11 @@
     p.draft = { year: D.season, round: pk.round, pick: pk.no, tid: pk.tid };
     N.signRookie(p, pk.no, L.season);
     p.history.push({ season: L.season, tid: pk.tid });
-    var cons = avail.indexOf(p) + 1;
+    var cons = (D.board && D.board[p.id]) || avail.indexOf(p) + 1;
     D.results.push({ no: pk.no, round: pk.round, tid: pk.tid, orig: pk.orig, pid: p.id, cons: cons });
     pk.used = p.id;
     if (pk.round === 1) {
-      var note = cons - pk.no >= 12 ? ' (reach — consensus #' + cons + ')' : pk.no - cons >= 8 ? ' (value — consensus #' + cons + ')' : '';
+      var note = cons - pk.no >= 12 ? ' (reach — pre-draft #' + cons + ')' : pk.no - cons >= 8 ? ' (value — pre-draft #' + cons + ')' : '';
       N.news('Pick ' + pk.no + ': ' + N.teamName(pk.tid) + ' select ' + N.pdesc(p) + ', ' + p.college + note, 'draft', pk.tid, { pid: p.id });
     }
     D.idx++;

@@ -359,7 +359,7 @@
           prompt: header('draft grades') + 'Write draft analysis for ' + rounds + ' of the ' + D.season + ' draft: the headline picks, the best values, the biggest reaches, and short grades for the teams that stood out. A pick taken well before its consensus board rank is a reach; well after is a steal. ' + (picks[0].round === 1 ? 'Include a quote from the first overall pick or the team that took him. ' : '') +
             '\n\nPicks (pick, round, team, player, position, college, rank on the consensus board among players still available, ratings):\n' + picks.slice(0, 120).map(function (r) {
               var p = L.players[r.pid];
-              return r.no + ' (R' + r.round + ') ' + L.teams[r.tid].abbr + (r.orig !== r.tid ? ' via ' + L.teams[r.orig].abbr : '') + ': ' + (p ? p.name + ', ' + p.pos + ', ' + p.college + ', board #' + r.cons + ' available, ' + p.ovr + ' OVR / ' + p.pot + ' POT' : '?');
+              return r.no + ' (R' + r.round + ') ' + L.teams[r.tid].abbr + (r.orig !== r.tid ? ' via ' + L.teams[r.orig].abbr : '') + ': ' + (p ? p.name + ', ' + p.pos + ', ' + p.college + ', pre-draft board #' + r.cons + ', ' + p.ovr + ' OVR / ' + p.pot + ' POT' : '?');
             }).join('\n') + (picks.length > 120 ? '\n(+' + (picks.length - 120) + ' later picks)' : '') +
             '\n\nOther news (including draft-day trades):\n' + news
         };

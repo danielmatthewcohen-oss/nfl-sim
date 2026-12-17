@@ -100,7 +100,7 @@
     }
     function isHurry() {
       var trailing = score[st.poss] < score[1 - st.poss];
-      return (st.q === 2 && st.clock < 120) || (st.q === 4 && st.clock < 240 && trailing) || (st.ot && trailing);
+      return (st.q === 2 && st.clock < 120) || (st.q === 4 && st.clock < 240 && trailing) || (st.ot && (trailing || st.clock < 240));
     }
     function tick(sec) {
       st.clock -= sec;
@@ -164,6 +164,11 @@
         return 'continue';
       }
 
+      // Last-second field goal to win or tie (any down)
+      if ((st.ot || st.q === 4) && trailing <= 0 && trailing >= -3 && st.clock < 22 && st.down < 4) {
+        var lastFg = 100 - st.ball + 17;
+        if (lastFg <= 52 + Math.max(0, (off.k.ovr - 70) / 3)) return fieldGoal(lastFg);
+      }
       // 4th down decision
       if (st.down === 4) {
         var fgDist = 100 - st.ball + 17;
@@ -175,6 +180,7 @@
         else if (st.togo <= 2 && st.ball >= 60) goP = 0.15 + aggr / 300;
         if (late && trailing < 0 && (trailing < -3 || !kOk || st.clock < 120)) goP = trailing < -8 && st.clock > 400 ? 0.4 : 0.95;
         if (late && trailing < 0 && kOk && trailing >= -3 && st.clock < 40) goP = 0;
+        if (st.ot && trailing === 0 && !kOk && st.clock < 150 && (st.otDrives || 0) >= 2) goP = 0.9;
         if (!N.chance(goP)) {
           if (kOk) return fieldGoal(fgDist);
           return punt();
@@ -190,6 +196,7 @@
       else if (st.down === 1) passP = 0.5;
       else if (st.down === 2 && st.togo >= 8) passP = 0.62;
       if (late && trailing < 0) passP = 0.82;
+      if (st.ot && trailing === 0 && st.clock < 240) passP = Math.max(passP, 0.72);
       if (st.q === 2 && st.clock < 120) passP = Math.max(passP, 0.75);
       if (late && trailing > 0) passP = 0.28;
       passP += (off.r.passOff - off.r.runOff) * 0.003;

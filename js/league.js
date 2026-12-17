@@ -46,11 +46,11 @@
     opts = opts || {};
     var seed = opts.seed != null ? opts.seed : (Date.now() & 0x7fffffff);
     N.L = {
-      version: 1, name: opts.name || 'My League', created: Date.now(),
+      version: N.SAVE_VERSION, name: opts.name || 'My League', created: Date.now(),
       seed: seed, rng: seed, season: 2026, phase: 'preseason', week: 0, faDay: 0,
       teams: [], players: {}, nextPid: 1, caps: { 2026: N.BASE_CAP }, dead: [],
       schedule: [], playoffs: null, prevRank: {}, news: [], newsId: 1, history: [], picks: [],
-      draft: null, boxes: {}, logs: {}, hof: [], records: {}, coachPool: [], settings: { injuries: true, tradeFreq: 1 },
+      draft: null, boxes: {}, logs: {}, hof: [], records: {}, coachPool: [], settings: { injuries: true, tradeFreq: 1, lottery: true },
       lastWeekGames: []
     };
     var L = N.L;
@@ -64,6 +64,7 @@
       });
       L.prevRank[i] = td.rank2025;
     });
+    N.Staff.initLeague();
     // Players
     var realCount = 0;
     L.teams.forEach(function (t) {
@@ -149,12 +150,13 @@
     switch (L.phase) {
       case 'preseason':
         L.phase = 'regular'; L.week = 1;
+        N.setLines(1);
         N.news('The ' + L.season + ' regular season kicks off!', 'league');
         break;
       case 'regular':
         N.simWeek();
         if (L.week >= 18) { N.startPlayoffs(); }
-        else L.week++;
+        else { L.week++; N.setLines(L.week); }
         break;
       case 'playoffs':
         N.simPlayoffRound();
@@ -255,9 +257,10 @@
       if (!p) continue;
       var st = p.stats[seasonKey] || (p.stats[seasonKey] = { tid: p.tid });
       st.tid = p.tid;
-      for (var k in line) if (typeof line[k] === 'number') st[k] = (st[k] || 0) + line[k];
+      for (var k in line) if (typeof line[k] === 'number' && k !== 'tid' && k !== 'id') st[k] = (st[k] || 0) + line[k];
     }
     L.boxes[g.id] = { box: res.box, drives: res.drives.length, qs: res.qs };
+    N.trackGameRecords(g, res);
     if (keepLog) L.logs[g.id] = res.log;
     // injuries
     if (L.settings.injuries) res.inj.forEach(function (x) {
@@ -275,7 +278,8 @@
     // heal
     Object.keys(L.players).forEach(function (k) { var p = L.players[k]; if (p.inj) { p.inj.weeks--; if (p.inj.weeks <= 0) p.inj = null; } });
     L.logs = {};
-    var games = L.schedule.filter(function (g) { return g.week === L.week && !g.played; });
+    N.setLines(L.week);
+    var games = L.schedule.filter(function (g) { return g.week === L.week && !g.played && g.type === 'reg'; });
     L.lastWeekGames = games.map(function (g) { return g.id; });
     games.forEach(function (g) { N.playGame(g, true); });
     N.weekHeadlines(games);
@@ -294,11 +298,11 @@
       var b = L.boxes[g.id].box;
       // big individual games
       for (var pid in b.players) {
-        var s = b.players[pid];
-        if ((s.pa_yd || 0) >= 400 || (s.pa_td || 0) >= 5) N.news(s.name + ' (' + N.teamAbbr(s.tid) + ') throws for ' + (s.pa_yd || 0) + ' yards and ' + (s.pa_td || 0) + ' TD', 'perf', s.tid, { pid: +pid, gid: g.id });
-        if ((s.ru_yd || 0) >= 175) N.news(s.name + ' (' + N.teamAbbr(s.tid) + ') rumbles for ' + s.ru_yd + ' rushing yards', 'perf', s.tid, { pid: +pid, gid: g.id });
-        if ((s.re_yd || 0) >= 180) N.news(s.name + ' (' + N.teamAbbr(s.tid) + ') goes off for ' + s.re_yd + ' receiving yards', 'perf', s.tid, { pid: +pid, gid: g.id });
-        if ((s.sk || 0) >= 3) N.news(s.name + ' (' + N.teamAbbr(s.tid) + ') records ' + s.sk + ' sacks', 'perf', s.tid, { pid: +pid, gid: g.id });
+        var s = b.players[pid], pl = L.players[pid], nm = s.name + ' (' + N.teamAbbr(s.tid) + (pl ? ', ' + pl.ovr + ' OVR' : '') + ')';
+        if ((s.pa_yd || 0) >= 400 || (s.pa_td || 0) >= 5) N.news(nm + ' throws for ' + (s.pa_yd || 0) + ' yards and ' + (s.pa_td || 0) + ' TD', 'perf', s.tid, { pid: +pid, gid: g.id });
+        if ((s.ru_yd || 0) >= 175) N.news(nm + ' rumbles for ' + s.ru_yd + ' rushing yards', 'perf', s.tid, { pid: +pid, gid: g.id });
+        if ((s.re_yd || 0) >= 180) N.news(nm + ' goes off for ' + s.re_yd + ' receiving yards', 'perf', s.tid, { pid: +pid, gid: g.id });
+        if ((s.sk || 0) >= 3) N.news(nm + ' records ' + s.sk + ' sacks', 'perf', s.tid, { pid: +pid, gid: g.id });
       }
       var tag = rl - rw >= 5 ? 'UPSET: ' : '';
       if (tag || ws - ls >= 30 || g.ot) N.news(tag + N.teamName(winner) + ' ' + (ws - ls >= 30 ? 'rout' : 'beat') + ' ' + N.teamName(loser) + ' ' + ws + '-' + ls + (g.ot ? ' in OT' : ''), 'game', winner, { gid: g.id });
@@ -365,7 +369,7 @@
   N.startPlayoffs = function () {
     var L = N.L, rec = N.standings();
     L.phase = 'playoffs';
-    L.playoffs = { round: 1, seeds: [N.seeds(0, rec), N.seeds(1, rec)], alive: [[], []], games: [], champion: null };
+    L.playoffs = { season: L.season, round: 1, seeds: [N.seeds(0, rec), N.seeds(1, rec)], alive: [[], []], games: [], champion: null };
     L.playoffs.alive = L.playoffs.seeds.map(function (s) { return s.slice(); });
     // record division ranks for next schedule
     L.prevRank = {};
@@ -393,6 +397,7 @@
     Object.keys(L.players).forEach(function (k) { var p = L.players[k]; if (p.inj) { p.inj.weeks--; if (p.inj.weeks <= 0) p.inj = null; } });
     ms.forEach(function (m, i) {
       var g = { id: L.season * 1000 + 900 + P.round * 10 + i, season: L.season, week: 18 + P.round, home: m.home, away: m.away, neutral: !!m.neutral, type: 'po', round: P.round, played: false };
+      g.line = N.computeLine(g);
       N.playGame(g, true);
       L.schedule.push(g);
       L.lastWeekGames.push(g.id);
@@ -525,6 +530,7 @@
     var car = N.careerTotals(p);
     var hofScore = N.hofScore(p, car);
     if (p.ovr >= 72 || p.real || hofScore > 60) N.news(N.pdesc(p) + (wasTid >= 0 ? ' (' + N.teamAbbr(wasTid) + ')' : '') + ' announces his retirement after ' + (p.yrsPro + 1) + ' seasons', 'retire', wasTid, { pid: p.id });
+    if (N.Staff && wasTid !== -2) N.Staff.playerToCoach(p);
     if (hofScore >= 100) {
       L.hof.push({ pid: p.id, name: p.name, pos: p.pos, year: L.season + 5, score: Math.round(hofScore) });
     }
@@ -567,9 +573,55 @@
       var space = N.capSpace(t.id, L.season - 1);
       t.carry[L.season] = N.clamp(space, 0, 25);
     });
+    L.teams.forEach(function (t) { N.AI.setStrategy(t); N.AI.offseasonCuts(t); });
     N.AI.setFAAsks();
     N.news('The ' + L.season + ' league year begins. Salary cap set at ' + N.money(N.capFor(L.season)) + '. Free agency is open!', 'league');
     L.teams.forEach(function (t) { N.AI.setStrategy(t); N.AI.capCompliance(t, 'fa'); });
+  };
+
+  // ---------- Single-game records (top 10 per category, kept for the life of the league) ----------
+  N.GAME_REC_CATS = { pa_yd: 'Passing yards', pa_td: 'Passing TD', ru_yd: 'Rushing yards', ru_td: 'Rushing TD', re_yd: 'Receiving yards', re_rec: 'Receptions', re_td: 'Receiving TD', sk: 'Sacks', int: 'Interceptions' };
+  N.trackGameRecords = function (g, res) {
+    var L = N.L, R = L.gameRecs || (L.gameRecs = {});
+    function push(cat, item) {
+      var list = R[cat] || (R[cat] = []);
+      if (list.length >= 10 && item.v <= list[list.length - 1].v) return;
+      list.push(item); list.sort(function (a, b) { return b.v - a.v; }); if (list.length > 10) list.length = 10;
+    }
+    var base = { season: L.season, week: g.type === 'po' ? ['', 'Wild Card', 'Divisional', 'Conf. Champ.', 'Super Bowl'][g.round] : 'Wk ' + g.week, gid: g.id, po: g.type === 'po' };
+    for (var pid in res.box.players) {
+      var s = res.box.players[pid];
+      for (var c in N.GAME_REC_CATS) if ((s[c] || 0) > 0) push(c, Object.assign({ v: s[c], pid: +pid, name: s.name, tid: s.tid, opp: s.tid === g.home ? g.away : g.home }, base));
+    }
+    push('team_pts', Object.assign({ v: Math.max(res.hs, res.as), tid: res.hs >= res.as ? g.home : g.away, opp: res.hs >= res.as ? g.away : g.home, score: Math.max(res.hs, res.as) + '-' + Math.min(res.hs, res.as) }, base));
+    push('total_pts', Object.assign({ v: res.hs + res.as, tid: g.home, opp: g.away, score: res.as + '-' + res.hs }, base));
+    push('margin', Object.assign({ v: Math.abs(res.hs - res.as), tid: res.hs >= res.as ? g.home : g.away, opp: res.hs >= res.as ? g.away : g.home, score: Math.max(res.hs, res.as) + '-' + Math.min(res.hs, res.as) }, base));
+  };
+
+  // ---------- Save migration (older leagues) ----------
+  N.SAVE_VERSION = 2;
+  N.migrate = function (L) {
+    if ((L.version || 1) < 2) {
+      // v1 bug: each game's team id was summed into the season stat line. Rebuild from team history.
+      Object.keys(L.players).forEach(function (k) {
+        var p = L.players[k];
+        Object.keys(p.stats || {}).forEach(function (key) {
+          var season = parseInt(key, 10), h = p.history || [], tid = null;
+          for (var i = 0; i < h.length; i++) if (h[i].season <= season && h[i].tid >= 0) tid = h[i].tid;
+          if (tid == null) tid = p.tid >= 0 ? p.tid : p.lastTid;
+          if (tid != null) p.stats[key].tid = tid;
+        });
+      });
+      if (L.settings && L.settings.lottery == null) L.settings.lottery = true;
+      Object.keys(L.records || {}).forEach(function (c) {
+        var r = L.records[c], p = r.pid && L.players[r.pid];
+        if (p && p.stats[r.season]) r.tid = p.stats[r.season].tid;
+      });
+    }
+    var reg = (L.schedule || []).filter(function (g) { return g.type === 'reg'; });
+    if (reg.length && !reg[0].slot) { var prevL = N.L; N.L = L; N.assignSlots(reg, L.season); N.L = prevL; }
+    (N.migrations || []).forEach(function (fn) { fn(L); });
+    L.version = N.SAVE_VERSION;
   };
 
   // ---------- Records ----------
@@ -585,7 +637,7 @@
         Object.keys(cats).forEach(function (c) {
           var v = st[c] || 0;
           if (!R[c] || v > R[c].v) {
-            if (R[c] && R[c].pid !== p.id && +s === L.season) N.news('RECORD BROKEN: ' + p.name + ' (' + N.teamAbbr(st.tid) + ') sets the single-season ' + cats[c].toLowerCase() + ' record with ' + v + ' (old: ' + R[c].v + ', ' + R[c].name + ')', 'record', st.tid, { pid: p.id });
+            if (R[c] && R[c].pid !== p.id && +s === L.season) N.news('RECORD BROKEN: ' + p.name + ' (' + N.teamAbbr(st.tid) + ', ' + p.ovr + ' OVR) sets the single-season ' + cats[c].toLowerCase() + ' record with ' + v + ' (old: ' + R[c].v + ', ' + R[c].name + ')', 'record', st.tid, { pid: p.id });
             R[c] = { v: v, pid: p.id, name: p.name, season: +s, tid: st.tid, label: cats[c] };
           }
         });

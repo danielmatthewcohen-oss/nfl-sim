@@ -28,18 +28,32 @@ After each single step you take, Claude Opus 5.5 writes the matching story: a se
 
 Stories stick to what happened in your league. Quotes are invented, and each story shows roughly what it cost (usually 1–5 cents). This feature needs an internet connection; the rest of the simulator works offline.
 
+## Features worth knowing
+
+- **Real NFL schedule shape.** Every season opens with a Thursday kickoff hosted by the defending champion. Each week has Thursday, Sunday and Monday night games, Thanksgiving has three games (Detroit and Dallas host), Christmas games fall on the real weekday, Saturday games come late in the season, and Week 18 is all division games.
+- **Point spreads** on every game, with who covered after it's played. The scores page also lists each game's top passer, rusher, receiver and any big defensive day.
+- **Playoff bracket** with AFC on the left, NFC on the right and the Super Bowl in the middle.
+- **Coaches & GMs.** Every team has a head coach, offensive and defensive coordinators and a GM. They get fired, retire, and get rehired. Coordinators get promoted, and retired players sometimes go into coaching. Each coach has a career page.
+- **Records:** single-season, career, single-game, team and coaching records, shown next to the real NFL marks.
+- **Draft lottery** (not a real NFL rule; turn it off in Saves & Settings). All 18 non-playoff teams draw for the top 4 picks. The three worst records share the best odds (13.5% for No. 1), so finishing last gains nothing over third-worst. No team falls more than 4 spots. The Draft page shows the odds during the season and the results after.
+- **Trades** are checked against a neutral value so neither side gets fleeced too badly. The Trade Log shows which side got the edge.
+- Player ratings appear next to names across the app.
+- Use the **‹ Back** button at the top to return to the previous screen.
+
 ## What's real vs. estimated
 
 - **Real data:** 2026 projected starters and key backups for all 32 teams, QB2s, kickers and punters, the 2026 draft (rounds 1–2), 2026 head coaches and GMs, and 2025 standings (which drive the NFL schedule formula). It also includes known 2027 first-round pick trades (Parsons, Gardner) and real single-season records.
 - **Estimated:** player ratings, most ages, most contract figures, and coach and GM tendencies.
-- **Generated:** depth players that fill rosters to 53, all future draft classes, and replacement coaches and GMs.
+- **Generated:** depth players that fill rosters to 53, all future draft classes, and replacement coaches, coordinators and GMs. Coordinators are all generated.
 
 ## Files
 
 - `js/data_teams.js`, `js/data_rosters.js`: the real-world data (one line per player, easy to edit)
 - `js/gamesim.js`: play-by-play game engine
 - `js/league.js`: calendar, standings, playoffs, awards
-- `js/ai.js`: front-office AI (cap, free agency, trades, re-signing, coaching carousel)
+- `js/ai.js`: front-office AI (cap, free agency, trades, re-signing, cap casualties)
+- `js/staff.js`: coaches, coordinators and GMs (hiring, firing, retirement, players turning coach)
+- `js/schedule.js`: schedule formula, TV slots and point spreads
 - `js/draft.js`: prospects, scouting noise, draft, UDFAs
 - `js/players.js`: contracts, salary cap, progression, depth charts
 - `js/story.js`: Claude storylines (prompts, streaming, newsroom rendering)
