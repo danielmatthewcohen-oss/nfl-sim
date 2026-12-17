@@ -13,7 +13,9 @@ a:hover { text-decoration: underline; }
 .brand-mark { width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), #1f6f52); display: grid; place-items: center; font-weight: 800; letter-spacing: .5px; }
 .brand-name { font-weight: 700; }
 .brand-sub { color: var(--muted); font-size: 12px; }
-#nav { display: flex; flex-direction: column; padding: 8px; gap: 1px; overflow-y: auto; }
+#nav { display: flex; flex-direction: column; padding: 8px; gap: 1px; overflow-y: auto; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+#nav > * { flex: none; }
+#sidebar { min-height: 0; }
 #nav a { color: var(--muted); padding: 7px 10px; border-radius: 7px; }
 #nav a:hover { background: var(--panel); color: var(--text); text-decoration: none; }
 #nav a.active { background: var(--panel2); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
